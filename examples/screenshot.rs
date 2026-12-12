@@ -67,12 +67,19 @@ impl Render for Shot {
             }
         };
         let subtitle = if self.locked {
-            "Locked  ·  ⇧⌘V opens".to_string()
+            "Locked".to_string()
         } else {
-            format!("{} items  ·  ⇧⌘V opens", self.entries.len())
+            format!("{} items", self.entries.len())
         };
         ui::content(
-            Header { subtitle, on_lock: (!self.locked).then(|| noop.clone()) },
+            Header {
+                subtitle,
+                shortcut: "⇧⌘V".into(),
+                recording: false,
+                shortcut_error: None,
+                on_shortcut: noop.clone(),
+                on_lock: (!self.locked).then(|| noop.clone()),
+            },
             body,
             Footer {
                 login: 1,

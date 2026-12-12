@@ -9,6 +9,7 @@ A clipboard history for the macOS menu bar that stays locked until you unlock it
 - Keeps text, links, images and files you copy, newest first.
 - Search as you type. Every word you type has to match, so "invoice pdf" finds `Invoice-2026-11.pdf`.
 - Shift-Command-V opens the panel from any app. Arrow keys pick an item, Enter pastes it into the app you were in.
+- To change the shortcut, click it at the top of the panel and press the new one. It needs Command, Control or Option. Escape cancels. If another app has already registered that combination as a global shortcut, Copia says so and keeps the old one. It can't see shortcuts that an app only handles while it's in front, so the new shortcut takes over from those.
 - Pin items with Command-P so they never fall off the end of the history. Tab switches between all items and pinned ones.
 - Locked by default. Opening the panel asks for Touch ID, or your Mac password if Touch ID isn't available.
 - Locks again after you've been idle for a while (1, 5, 15, 30 or 60 minutes, set in the footer), when the Mac sleeps, and when the screen locks.
@@ -55,7 +56,6 @@ The Apple framework code (clipboard, Touch ID, Keychain, the shortcut) is Object
 
 ## Limitations
 
-- The shortcut is fixed to Shift-Command-V. Some apps use that for their own commands, and Copia takes it over while it runs.
 - Rich text is saved as plain text.
 - Images bigger than 50 MB aren't saved.
 - Only tested on Apple Silicon.

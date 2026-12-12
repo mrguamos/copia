@@ -106,6 +106,10 @@ pub struct Footer {
 
 pub struct Header {
     pub subtitle: String,
+    pub shortcut: String,
+    pub recording: bool,
+    pub shortcut_error: Option<&'static str>,
+    pub on_shortcut: Handler,
     pub on_lock: Option<Handler>,
 }
 
@@ -235,6 +239,35 @@ fn row(index: usize, row: RowView) -> impl IntoElement {
         )
 }
 
+fn subtitle_row(subtitle: String, shortcut: String, recording: bool, on_shortcut: Handler) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .text_size(px(12.))
+        .text_color(rgb(MUTED))
+        .child(subtitle)
+        .child("·")
+        .child("Open with")
+        .child(
+            div()
+                .id("shortcut")
+                .px(px(6.))
+                .py(px(1.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .border_1()
+                .when(recording, |d| d.border_color(rgba(0xfbbf2499)).text_color(rgb(ACCENT_FROM)))
+                .when(!recording, |d| {
+                    d.border_color(rgba(0xffffff1f))
+                        .text_color(rgb(TEXT))
+                        .hover(|d| d.bg(rgba(0xffffff14)))
+                })
+                .on_click(move |ev, window, cx| on_shortcut(ev, window, cx))
+                .child(if recording { "Press new shortcut".to_string() } else { shortcut }),
+        )
+}
+
 fn header(header: Header) -> impl IntoElement {
     div()
         .flex()
@@ -251,7 +284,10 @@ fn header(header: Header) -> impl IntoElement {
                         .text_color(rgb(0xffffff))
                         .child("Copia"),
                 )
-                .child(div().text_size(px(12.)).text_color(rgb(MUTED)).child(header.subtitle)),
+                .child(subtitle_row(header.subtitle, header.shortcut, header.recording, header.on_shortcut))
+                .when_some(header.shortcut_error, |d, err| {
+                    d.child(div().text_size(px(11.)).text_color(rgb(0xfcd34d)).child(err))
+                }),
         )
         .when_some(header.on_lock, |d, on_lock| {
             d.child(

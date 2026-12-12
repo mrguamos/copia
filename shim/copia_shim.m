@@ -253,6 +253,8 @@ void cp_watch_lock_events(void (*on_lock)(void)) {
 }
 
 static void (*hotkey_cb)(void);
+static EventHotKeyRef hotkey_ref;
+static bool hotkey_handler_installed;
 
 static OSStatus hotkey_handler(EventHandlerCallRef next, EventRef event, void *data) {
     (void)next;
@@ -262,14 +264,99 @@ static OSStatus hotkey_handler(EventHandlerCallRef next, EventRef event, void *d
     return noErr;
 }
 
-int32_t cp_register_hotkey(void (*on_press)(void)) {
+void cp_unregister_hotkey(void) {
+    if (hotkey_ref) UnregisterEventHotKey(hotkey_ref);
+    hotkey_ref = NULL;
+}
+
+int32_t cp_register_hotkey(uint32_t key_code, uint32_t modifiers, void (*on_press)(void)) {
     hotkey_cb = on_press;
-    EventTypeSpec spec = {kEventClassKeyboard, kEventHotKeyPressed};
-    OSStatus st = InstallApplicationEventHandler(&hotkey_handler, 1, &spec, NULL, NULL);
-    if (st != noErr) return st;
+    if (!hotkey_handler_installed) {
+        EventTypeSpec spec = {kEventClassKeyboard, kEventHotKeyPressed};
+        OSStatus st = InstallApplicationEventHandler(&hotkey_handler, 1, &spec, NULL, NULL);
+        if (st != noErr) return st;
+        hotkey_handler_installed = true;
+    }
+    cp_unregister_hotkey();
     EventHotKeyID id = {'CPIA', 1};
-    EventHotKeyRef ref = NULL;
-    return RegisterEventHotKey(kVK_ANSI_V, cmdKey | shiftKey, id, GetApplicationEventTarget(), 0, &ref);
+    return RegisterEventHotKey(key_code, modifiers, id, GetApplicationEventTarget(), 0, &hotkey_ref);
+}
+
+static id record_monitor;
+static int32_t record_state;
+static cp_shortcut recorded;
+
+static NSString *key_name(NSEvent *event) {
+    switch (event.keyCode) {
+        case kVK_Space: return @"Space";
+        case kVK_Return: return @"↩";
+        case kVK_Tab: return @"⇥";
+        case kVK_Delete: return @"⌫";
+        case kVK_ForwardDelete: return @"⌦";
+        case kVK_LeftArrow: return @"←";
+        case kVK_RightArrow: return @"→";
+        case kVK_UpArrow: return @"↑";
+        case kVK_DownArrow: return @"↓";
+        case kVK_Home: return @"↖";
+        case kVK_End: return @"↘";
+        case kVK_PageUp: return @"⇞";
+        case kVK_PageDown: return @"⇟";
+    }
+    NSString *chars = [event charactersByApplyingModifiers:0];
+    if (chars.length != 1) return nil;
+    unichar c = [chars characterAtIndex:0];
+    if (c >= NSF1FunctionKey && c <= NSF20FunctionKey) return [NSString stringWithFormat:@"F%d", c - NSF1FunctionKey + 1];
+    if (c < 0x21 || (c >= 0xF700 && c <= 0xF8FF)) return nil;
+    return chars.uppercaseString;
+}
+
+static void stop_recording(void) {
+    if (record_monitor) [NSEvent removeMonitor:record_monitor];
+    record_monitor = nil;
+}
+
+void cp_record_shortcut(void) {
+    stop_recording();
+    record_state = 0;
+    record_monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
+                                                           handler:^NSEvent *(NSEvent *event) {
+        NSEventModifierFlags flags = event.modifierFlags;
+        if (event.keyCode == kVK_Escape && !(flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl |
+                                                      NSEventModifierFlagOption | NSEventModifierFlagShift))) {
+            stop_recording();
+            record_state = 2;
+            return nil;
+        }
+        if (!(flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption)))
+            return nil;
+        NSString *key = key_name(event);
+        if (!key) return nil;
+        uint32_t mods = 0;
+        NSMutableString *label = [NSMutableString string];
+        if (flags & NSEventModifierFlagControl) { mods |= controlKey; [label appendString:@"⌃"]; }
+        if (flags & NSEventModifierFlagOption) { mods |= optionKey; [label appendString:@"⌥"]; }
+        if (flags & NSEventModifierFlagShift) { mods |= shiftKey; [label appendString:@"⇧"]; }
+        if (flags & NSEventModifierFlagCommand) { mods |= cmdKey; [label appendString:@"⌘"]; }
+        [label appendString:key];
+        recorded.key_code = event.keyCode;
+        recorded.modifiers = mods;
+        strlcpy(recorded.label, label.UTF8String, sizeof recorded.label);
+        stop_recording();
+        record_state = 1;
+        return nil;
+    }];
+}
+
+void cp_cancel_recording(void) {
+    stop_recording();
+    record_state = 0;
+}
+
+int32_t cp_take_recorded(cp_shortcut *out) {
+    int32_t state = record_state;
+    if (state == 1) *out = recorded;
+    record_state = 0;
+    return state;
 }
 
 static NSStatusItem *status_item;

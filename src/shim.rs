@@ -29,13 +29,29 @@ extern "C" {
     fn cp_keychain_key(out: *mut u8, len: i32) -> i32;
     fn cp_idle_seconds() -> f64;
     fn cp_watch_lock_events(on_lock: extern "C" fn());
-    fn cp_register_hotkey(on_press: extern "C" fn()) -> i32;
+    fn cp_register_hotkey(key_code: u32, modifiers: u32, on_press: extern "C" fn()) -> i32;
+    fn cp_unregister_hotkey();
+    fn cp_record_shortcut();
+    fn cp_cancel_recording();
+    fn cp_take_recorded(out: *mut RawShortcut) -> i32;
     fn cp_status_item_install(on_click: extern "C" fn());
     fn cp_present_popup(ns_view: *mut c_void, under_status_item: bool);
     fn cp_hide_app();
     fn cp_login_item_status() -> i32;
     fn cp_login_item_set(enabled: bool) -> i32;
     fn cp_login_item_open_settings();
+}
+
+#[repr(C)]
+struct RawShortcut {
+    key_code: u32,
+    modifiers: u32,
+    label: [c_char; 64],
+}
+
+pub enum Recorded {
+    Shortcut { key_code: u32, modifiers: u32, label: String },
+    Cancelled,
 }
 
 pub enum Clip {
@@ -171,10 +187,37 @@ pub fn take_lock_event() -> bool {
     LOCK_EVENT.swap(false, Ordering::SeqCst)
 }
 
-pub fn register_hotkey() -> Result<(), i32> {
-    match unsafe { cp_register_hotkey(on_hotkey) } {
+pub fn register_hotkey(key_code: u32, modifiers: u32) -> Result<(), i32> {
+    match unsafe { cp_register_hotkey(key_code, modifiers, on_hotkey) } {
         0 => Ok(()),
         code => Err(code),
+    }
+}
+
+pub fn unregister_hotkey() {
+    unsafe { cp_unregister_hotkey() }
+}
+
+pub fn record_shortcut() {
+    unsafe { cp_record_shortcut() }
+}
+
+pub fn cancel_recording() {
+    unsafe { cp_cancel_recording() }
+}
+
+pub fn take_recorded() -> Option<Recorded> {
+    let mut raw = RawShortcut { key_code: 0, modifiers: 0, label: [0; 64] };
+    match unsafe { cp_take_recorded(&mut raw) } {
+        1 => Some(Recorded::Shortcut {
+            key_code: raw.key_code,
+            modifiers: raw.modifiers,
+            label: unsafe { std::ffi::CStr::from_ptr(raw.label.as_ptr()) }
+                .to_string_lossy()
+                .into_owned(),
+        }),
+        2 => Some(Recorded::Cancelled),
+        _ => None,
     }
 }
 

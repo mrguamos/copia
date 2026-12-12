@@ -3,8 +3,8 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use copia::history::Entry;
-use copia::shim::{self, Clip};
-use copia::store::{self, Content, Item, Settings, Store};
+use copia::shim::{self, Clip, Recorded};
+use copia::store::{self, Content, Item, Settings, Shortcut, Store};
 use copia::ui::{self, Body, Footer, Handler, Header, RowView, TabHandler};
 use gpui_kit::base::input::{InputEvent, InputState};
 use gpui_kit::*;
@@ -33,6 +33,8 @@ struct Copia {
     login: i32,
     trusted: bool,
     prompted_accessibility: bool,
+    recording: bool,
+    shortcut_error: Option<&'static str>,
 }
 
 impl Copia {
@@ -79,6 +81,8 @@ impl Copia {
             login: shim::login_item_status(),
             trusted: shim::accessibility_trusted(false),
             prompted_accessibility: false,
+            recording: false,
+            shortcut_error: None,
         }
     }
 
@@ -246,7 +250,55 @@ impl Copia {
         cx.notify();
     }
 
+    fn register_shortcut(&self) {
+        let s = &self.settings.shortcut;
+        if let Err(code) = shim::register_hotkey(s.key_code, s.modifiers) {
+            eprintln!("could not register {}: OSStatus {code}", s.label);
+        }
+    }
+
+    fn start_recording(&mut self, cx: &mut Context<Self>) {
+        if self.recording {
+            return;
+        }
+        shim::unregister_hotkey();
+        shim::record_shortcut();
+        self.recording = true;
+        self.shortcut_error = None;
+        cx.notify();
+    }
+
+    fn stop_recording(&mut self) {
+        if self.recording {
+            shim::cancel_recording();
+            self.recording = false;
+            self.register_shortcut();
+        }
+    }
+
+    fn finish_recording(&mut self, recorded: Recorded, cx: &mut Context<Self>) {
+        self.recording = false;
+        if let Recorded::Shortcut { key_code, modifiers, label } = recorded {
+            match shim::register_hotkey(key_code, modifiers) {
+                Ok(()) => {
+                    self.settings.shortcut = Shortcut { key_code, modifiers, label };
+                    self.settings.save(&self.dir);
+                    cx.notify();
+                    return;
+                }
+                Err(code) => {
+                    eprintln!("could not register {label}: OSStatus {code}");
+                    self.shortcut_error = Some("Another app already uses that shortcut");
+                }
+            }
+        }
+        self.register_shortcut();
+        cx.notify();
+    }
+
     fn close_popup(&mut self, window: &mut Window) {
+        self.stop_recording();
+        self.shortcut_error = None;
         self.popup = None;
         self.search = None;
         self._search_sub = None;
@@ -414,15 +466,19 @@ impl Copia {
 impl Render for Copia {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let subtitle = if self.locked {
-            "Locked  ·  ⇧⌘V opens".to_string()
+            "Locked".to_string()
         } else {
             match self.entries.len() {
-                1 => "1 item  ·  ⇧⌘V opens".to_string(),
-                n => format!("{n} items  ·  ⇧⌘V opens"),
+                1 => "1 item".to_string(),
+                n => format!("{n} items"),
             }
         };
         let header = Header {
             subtitle,
+            shortcut: self.settings.shortcut.label.clone(),
+            recording: self.recording,
+            shortcut_error: self.shortcut_error,
+            on_shortcut: Self::handler(cx, |this, _, cx| this.start_recording(cx)),
             on_lock: (!self.locked).then(|| Self::handler(cx, |this, _, cx| this.lock(cx))),
         };
         let body = self.body(cx);
@@ -556,9 +612,7 @@ fn main() {
         let copia = cx.new(|cx| Copia::new(store, dir, cx));
         shim::install_status_item();
         shim::watch_lock_events();
-        if let Err(code) = shim::register_hotkey() {
-            eprintln!("could not register Shift-Command-V: OSStatus {code}");
-        }
+        copia.read(cx).register_shortcut();
         let keys = copia.clone();
         cx.intercept_keystrokes(move |event, window, cx| {
             if keys.read(cx).popup != Some(window.window_handle()) {
@@ -587,6 +641,9 @@ fn main() {
                 if shim::take_lock_event() {
                     eprintln!("locking for sleep or screen lock");
                     copia.update(cx, |c, cx| c.lock(cx));
+                }
+                if let Some(recorded) = shim::take_recorded() {
+                    copia.update(cx, |c, cx| c.finish_recording(recorded, cx));
                 }
                 if let Some(ok) = shim::take_auth_result() {
                     after_auth(&copia, ok, cx);

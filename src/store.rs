@@ -237,14 +237,36 @@ impl Store {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Shortcut {
+    pub key_code: u32,
+    pub modifiers: u32,
+    pub label: String,
+}
+
+impl Default for Shortcut {
+    fn default() -> Self {
+        Shortcut {
+            key_code: 9,
+            modifiers: 0x100 | 0x200,
+            label: "⇧⌘V".to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub lock_after_minutes: u32,
+    pub shortcut: Shortcut,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { lock_after_minutes: 5 }
+        Settings {
+            lock_after_minutes: 5,
+            shortcut: Shortcut::default(),
+        }
     }
 }
 

@@ -40,7 +40,17 @@ int32_t cp_keychain_key(uint8_t *out, int32_t len);
 
 double cp_idle_seconds(void);
 void cp_watch_lock_events(void (*on_lock)(void));
-int32_t cp_register_hotkey(void (*on_press)(void));
+typedef struct {
+    uint32_t key_code;
+    uint32_t modifiers;
+    char label[64];
+} cp_shortcut;
+
+int32_t cp_register_hotkey(uint32_t key_code, uint32_t modifiers, void (*on_press)(void));
+void cp_unregister_hotkey(void);
+void cp_record_shortcut(void);
+void cp_cancel_recording(void);
+int32_t cp_take_recorded(cp_shortcut *out);
 
 void cp_status_item_install(void (*on_click)(void));
 void cp_present_popup(void *ns_view, bool under_status_item);
