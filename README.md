@@ -18,20 +18,29 @@ A clipboard history for the macOS menu bar that stays locked until you unlock it
 
 ## Install
 
-Copia isn't released yet, so build it from source (below). It needs macOS 13 or later.
+Download `Copia-0.1.0.zip` from the [latest release](https://github.com/mrguamos/copia/releases/latest), unzip it and move Copia to Applications. It needs macOS 13 or later on Apple Silicon.
+
+The app isn't notarized by Apple yet, so the first launch takes a detour:
+
+1. Double-click Copia. macOS refuses to open it.
+2. Open System Settings > Privacy & Security, scroll down, and click "Open Anyway" next to the message about Copia.
+3. Confirm. Copia appears in the menu bar.
+
+After that it opens like any other app.
+
+The first time you press Enter on an item, macOS asks you to allow Copia in System Settings > Privacy & Security > Accessibility. Copia needs that to send Command-V to the app you were in. Until you allow it, Enter only copies the item and you paste it yourself.
 
 ## Build from source
 
-You need Xcode (for the macOS SDK and the Metal compiler) and Rust.
+You need macOS 13 or later, Xcode (for the macOS SDK and the Metal compiler) and Rust.
 
 ```sh
+git clone https://github.com/mrguamos/copia.git
 cd copia
 ./bundle.sh
 ```
 
 `bundle.sh` builds a release binary, wraps it in `Copia.app`, signs it and copies it to `/Applications`.
-
-The first time you press Enter on an item, macOS asks you to allow Copia in System Settings > Privacy & Security > Accessibility. Copia needs that to send Command-V to the app you were in. Until you allow it, Enter only copies the item and you paste it yourself.
 
 ### Keeping permissions across rebuilds
 
