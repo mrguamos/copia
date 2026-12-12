@@ -12,7 +12,6 @@ impl AssetSource for Icons {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
         let bytes: &'static [u8] = match path {
             "icons/lock.svg" => include_bytes!("../assets/icons/lock.svg"),
-            "icons/lock-open.svg" => include_bytes!("../assets/icons/lock-open.svg"),
             "icons/pin.svg" => include_bytes!("../assets/icons/pin.svg"),
             "icons/type.svg" => include_bytes!("../assets/icons/type.svg"),
             "icons/link.svg" => include_bytes!("../assets/icons/link.svg"),
@@ -20,7 +19,6 @@ impl AssetSource for Icons {
             "icons/files.svg" => include_bytes!("../assets/icons/files.svg"),
             "icons/search.svg" => include_bytes!("../assets/icons/search.svg"),
             "icons/x.svg" => include_bytes!("../assets/icons/x.svg"),
-            "icons/clipboard.svg" => include_bytes!("../assets/icons/clipboard.svg"),
             _ => return Ok(None),
         };
         Ok(Some(Cow::Borrowed(bytes)))
