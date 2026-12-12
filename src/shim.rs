@@ -35,7 +35,7 @@ extern "C" {
     fn cp_cancel_recording();
     fn cp_take_recorded(out: *mut RawShortcut) -> i32;
     fn cp_status_item_install(on_click: extern "C" fn());
-    fn cp_present_popup(ns_view: *mut c_void, under_status_item: bool);
+    fn cp_present_popup(ns_view: *mut c_void);
     fn cp_hide_app();
     fn cp_login_item_status() -> i32;
     fn cp_login_item_set(enabled: bool) -> i32;
@@ -233,12 +233,12 @@ pub fn take_click() -> bool {
     CLICKED.swap(false, Ordering::SeqCst)
 }
 
-pub fn present_popup(window: &impl HasWindowHandle, under_status_item: bool) {
+pub fn present_popup(window: &impl HasWindowHandle) {
     let Ok(handle) = window.window_handle() else {
         return;
     };
     if let RawWindowHandle::AppKit(h) = handle.as_raw() {
-        unsafe { cp_present_popup(h.ns_view.as_ptr(), under_status_item) }
+        unsafe { cp_present_popup(h.ns_view.as_ptr()) }
     }
 }
 

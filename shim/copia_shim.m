@@ -388,7 +388,7 @@ void cp_status_item_install(void (*on_click)(void)) {
     }
 }
 
-void cp_present_popup(void *ns_view, bool under_status_item) {
+void cp_present_popup(void *ns_view) {
     @autoreleasepool {
         NSWindow *win = [(__bridge NSView *)ns_view window];
         if (!win) return;
@@ -402,24 +402,14 @@ void cp_present_popup(void *ns_view, bool under_status_item) {
         win.backgroundColor = [NSColor clearColor];
         win.hasShadow = YES;
 
-        NSSize size = win.frame.size;
         NSWindow *bar = status_item.button.window;
-        if (under_status_item && bar) {
+        if (bar) {
             NSRect anchor = bar.frame;
             NSRect visible = (bar.screen ?: [NSScreen mainScreen]).visibleFrame;
+            NSSize size = win.frame.size;
             CGFloat x = NSMidX(anchor) - size.width / 2;
             x = MAX(NSMinX(visible), MIN(x, NSMaxX(visible) - size.width));
             [win setFrameTopLeftPoint:NSMakePoint(x, NSMinY(anchor) - 6)];
-        } else {
-            NSPoint mouse = NSEvent.mouseLocation;
-            NSScreen *screen = [NSScreen mainScreen];
-            for (NSScreen *s in NSScreen.screens) {
-                if (NSMouseInRect(mouse, s.frame, NO)) screen = s;
-            }
-            NSRect visible = screen.visibleFrame;
-            CGFloat x = NSMidX(visible) - size.width / 2;
-            CGFloat top = NSMaxY(visible) - MAX(0, (visible.size.height - size.height) / 3);
-            [win setFrameTopLeftPoint:NSMakePoint(x, top)];
         }
         [win makeKeyAndOrderFront:nil];
         [NSApp activateIgnoringOtherApps:YES];

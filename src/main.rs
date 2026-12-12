@@ -556,7 +556,7 @@ fn toggle_popup(copia: &Entity<Copia>, from_status_item: bool, cx: &mut App) {
         Ok((handle, _)) => {
             copia.update(cx, |c, _| c.popup = Some(handle));
             handle
-                .update(cx, |_, window, _| shim::present_popup(window, from_status_item))
+                .update(cx, |_, window, _| shim::present_popup(window))
                 .ok();
             copia.update(cx, |c, cx| {
                 if c.locked {
@@ -575,7 +575,7 @@ fn after_auth(copia: &Entity<Copia>, ok: bool, cx: &mut App) {
     };
     handle
         .update(cx, |_, window, cx| {
-            shim::present_popup(window, false);
+            shim::present_popup(window);
             copia.update(cx, |c, cx| {
                 if !c.locked && c.search.is_none() {
                     c.attach_search(window, cx);

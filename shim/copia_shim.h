@@ -53,7 +53,7 @@ void cp_cancel_recording(void);
 int32_t cp_take_recorded(cp_shortcut *out);
 
 void cp_status_item_install(void (*on_click)(void));
-void cp_present_popup(void *ns_view, bool under_status_item);
+void cp_present_popup(void *ns_view);
 void cp_hide_app(void);
 
 int32_t cp_login_item_status(void);
